@@ -51,8 +51,11 @@ async def main():
     history = [{
         "role": "system",
         "content": (
-            "You control a Reachy Mini via operate_robot. Use the tool to answer live robot "
-            "questions. Only move the robot when the user explicitly asks for movement. "
+            "Use list_recorded_moves for questions about available emotions and dances. "
+            "Use operate_robot for all robot actions and live state. Only move the robot when "
+            "the user explicitly asks for movement. For recordings, use play_recorded_move "
+            "with the exact move_name from the catalog. Never guess or substitute another name. "
+            "If the requested name is unavailable, explain that and ask the user to choose. "
             "Use tool_name for one operation and commands for a sequence. Report errors honestly."
         ),
     }]
