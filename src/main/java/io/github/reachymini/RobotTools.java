@@ -41,10 +41,9 @@ class RobotTools {
             look_at_direction (direction: up, down, left, right, forward),
             tilt_head (direction: left or right, angle in degrees), nod_head and shake_head
             (angle in degrees). Movement duration is in seconds.
-            perform_gesture (gesture: greeting, yes, no, thinking, celebration).
-            play_recorded_move (move_name: exact name from list_recorded_moves, optional library:
-            emotions or dances). To play an emotion, express_emotion (emotion: exact recorded name)
-            uses the same catalog. Never substitute a different recording for a requested name.
+            For recorded gestures, emotions and dances, use play_recorded_move (move_name:
+            exact name from list_recorded_moves, optional library: emotions or dances).
+            Never substitute a different recording for a requested name.
             Other operations: turn_on_robot, turn_off_robot, stop_all_movements.
             """)
     public CallToolResult operateRobot(
@@ -91,8 +90,6 @@ class RobotTools {
             case "move_antennas" -> Set.of("left", "right", "duration");
             case "look_at_direction" -> Set.of("direction", "duration");
             case "tilt_head" -> Set.of("direction", "angle", "duration");
-            case "perform_gesture" -> Set.of("gesture");
-            case "express_emotion" -> Set.of("emotion");
             case "play_recorded_move" -> Set.of("move_name", "library");
             case "nod_head", "shake_head" -> Set.of("angle", "duration");
             case "reset_head", "reset_antennas" -> Set.of("duration");
@@ -105,8 +102,6 @@ class RobotTools {
             return camera.capture();
         }
         JsonNode result = switch (name) {
-            case "perform_gesture" -> gesture(choice(args, "gesture"));
-            case "express_emotion" -> recordedMoves.play("emotions", choice(args, "emotion"));
             case "play_recorded_move" -> recordedMoves.play(
                     args.containsKey("library") ? choice(args, "library") : "all", choice(args, "move_name"));
             case "move_head", "move_antennas", "reset_head", "reset_antennas", "look_at_direction",
@@ -132,57 +127,16 @@ class RobotTools {
         throw new IllegalArgumentException("Expected a " + key + " name");
     }
 
-    private JsonNode gesture(String gesture) throws IOException, InterruptedException {
-        return switch (gesture) {
-            case "greeting" -> {
-                head(Map.of("pitch", 10), 0.8);
-                head(Map.of(), 0.8);
-                antennas(30, 30, 0.5);
-                yield antennas(0, 0, 2);
-            }
-            case "yes" -> {
-                head(Map.of("pitch", 20), 0.8);
-                yield head(Map.of(), 0.8);
-            }
-            case "no" -> {
-                head(Map.of("yaw", -25), 0.7);
-                head(Map.of("yaw", 25), 0.7);
-                yield head(Map.of(), 0.7);
-            }
-            case "thinking" -> expression(Map.of("roll", 15, "pitch", 5), 20, -10, 1.5);
-            case "celebration" -> {
-                for (int i = 0; i < 2; i++) {
-                    antennas(40, 40, 0.4);
-                    antennas(-20, -20, 0.4);
-                }
-                yield antennas(0, 0, 2);
-            }
-            default -> throw new IllegalArgumentException("Unknown gesture: " + gesture);
-        };
-    }
-
-    private JsonNode expression(Map<String, Object> pose, double left, double right, double duration)
-            throws IOException, InterruptedException {
-        return daemon.move("goto", Map.of("head_pose", headPose(pose),
-                "antennas", antennaAngles(left, right), "duration", duration));
-    }
-
-    private JsonNode antennas(double left, double right, double duration) throws IOException, InterruptedException {
-        return daemon.move("goto", Map.of("antennas", antennaAngles(left, right), "duration", duration));
-    }
-
-    private List<Double> antennaAngles(double left, double right) {
-        return List.of(Math.toRadians(left), Math.toRadians(right));
-    }
-
     private JsonNode move(String name, Map<String, Object> args) throws IOException, InterruptedException {
         double duration = number(args, "duration", name.equals("tilt_head") ? 2 : 1, 30);
         if (duration < 0.1) {
             throw new IllegalArgumentException("Duration must be between 0.1 and 30 seconds");
         }
         return switch (name) {
-            case "move_antennas", "reset_antennas" -> antennas(
-                    number(args, "left", 0, 90), number(args, "right", 0, 90), duration);
+            case "move_antennas", "reset_antennas" -> daemon.move("goto", Map.of(
+                    "antennas", List.of(Math.toRadians(number(args, "left", 0, 90)),
+                            Math.toRadians(number(args, "right", 0, 90))),
+                    "duration", duration));
             case "tilt_head" -> {
                 double angle = number(args, "angle", 15, 30);
                 String direction = args.containsKey("direction") ? choice(args, "direction") : "left";
