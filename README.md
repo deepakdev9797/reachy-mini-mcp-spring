@@ -1,6 +1,6 @@
 # Reachy Mini MCP for Spring AI
 
-A Java 21 MCP server for a Reachy Mini or its simulator. It uses Spring Boot 3.5 and Spring AI 1.1.8 to expose one stdio tool, `operate_robot`, inspired by [agentculture/reachy-mini-mcp](https://github.com/agentculture/reachy-mini-mcp).
+A Java 21 MCP server for a Reachy Mini or its simulator. It uses Spring Boot 3.5 and Spring AI 1.1.8 to expose `operate_robot` and `list_recorded_moves` over stdio or Streamable HTTP. Inspired by [agentculture/reachy-mini-mcp](https://github.com/agentculture/reachy-mini-mcp).
 
 ## Run
 
@@ -48,6 +48,18 @@ Add this entry to your MCP client configuration. Replace the JAR path with the a
 
 For a wireless robot, set `REACHY_BASE_URL` to the daemon address, for example `http://reachy-mini.local:8000`. The server appends `/api` to the URL.
 
+## Recorded emotions and dances
+
+Call the read-only `list_recorded_moves` tool with `{}` to see one catalog of recordings from the daemon. Pass `{"library":"emotions"}` or `{"library":"dances"}` to filter it. Each entry includes `move_name` and `library`.
+
+In Ollama chat, try “List the available dances” and then “Play the recorded dance `simple_nod`.” All playback goes through `operate_robot`. Use the exact name from the catalog. The library is optional unless a name appears in both libraries.
+
+```json
+{"tool_name": "play_recorded_move", "parameters": {"move_name": "simple_nod"}}
+```
+
+The daemon determines which files are available and whether it can play their audio. The current [emotion library](https://huggingface.co/datasets/pollen-robotics/reachy-mini-emotions-library) requires Reachy Mini 1.8.4 or later for its Ogg audio.
+
 ## Call operate_robot
 
 Read the current pose, antenna positions, body yaw and motor mode.
@@ -75,7 +87,7 @@ Greet someone, show curiosity, then capture the camera view.
 {
   "commands": [
     {"tool_name": "perform_gesture", "parameters": {"gesture": "greeting"}},
-    {"tool_name": "express_emotion", "parameters": {"emotion": "curious"}},
+    {"tool_name": "express_emotion", "parameters": {"emotion": "curious1"}},
     {"tool_name": "get_camera_image"}
   ]
 }
@@ -91,13 +103,14 @@ Greet someone, show curiosity, then capture the camera view.
 | `look_at_direction` | `direction` is `up`, `down`, `left`, `right` or `forward`. |
 | `tilt_head` | `direction` is `left` (default) or `right`. `angle` defaults to 15° and `duration` to 2 seconds. |
 | `perform_gesture` | `gesture` is `greeting`, `yes`, `no`, `thinking` or `celebration`. |
-| `express_emotion` | `emotion` is `happy`, `sad`, `curious`, `surprised`, `confused` or `neutral`. Neutral resets both the head and antennas. |
+| `play_recorded_move` | `move_name` from the catalog, optional `library` of `emotions` or `dances`. |
+| `express_emotion` | Shortcut for playing a recording from the emotions library. Supply the exact name as `emotion`, for example `sad1`. |
 | `nod_head`, `shake_head` | `angle` in degrees (±30°, default 15°). |
 | `reset_head`, `reset_antennas` | Return to neutral. |
 | `turn_on_robot`, `turn_off_robot` | Run the daemon's wake-up or sleep motion. |
 | `stop_all_movements` | Request cancellation of each currently running move. |
 
-Direct movement commands accept `duration` in seconds (0.1–30, default 1 unless specified above). Gestures and emotions use preset timings. Omitted pose and antenna coordinates default to zero. The server converts movement inputs to meters and radians for the [Reachy Mini REST API](https://huggingface.co/docs/reachy_mini/v1.6.3/API/rest-api).
+Direct movement commands accept `duration` in seconds (0.1–30, default 1 unless specified above). Gestures use preset timings and recordings follow their original timing. Omitted pose and antenna coordinates default to zero. The server converts movement inputs to meters and radians for the [Reachy Mini REST API](https://huggingface.co/docs/reachy_mini/v1.6.3/API/rest-api).
 
 ## Camera capture
 
@@ -105,4 +118,4 @@ Start the daemon with media enabled. The machine running the MCP server needs GS
 
 The server connects to the daemon's `reachymini` WebRTC producer on the host in `REACHY_BASE_URL`. The signaling port defaults to 8443. Set `REACHY_CAMERA_PORT` in the MCP client environment to change it. Each call captures a single frame in memory and returns an `image/jpeg` content block. Sequences containing images return one content block per command in order. Text-only sequences return a JSON array.
 
-The gesture and emotion presets are adapted from [agentculture/reachy-mini-mcp](https://github.com/agentculture/reachy-mini-mcp) under the [MIT license](https://github.com/agentculture/reachy-mini-mcp/blob/main/LICENSE).
+The gesture presets are adapted from [agentculture/reachy-mini-mcp](https://github.com/agentculture/reachy-mini-mcp) under the [MIT license](https://github.com/agentculture/reachy-mini-mcp/blob/main/LICENSE).
